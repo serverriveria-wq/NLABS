@@ -82,3 +82,9 @@ Arte y Música: formularios como páginas propias (`/studio/arte/nuevo`, `/studi
 2. Supabase → Authentication → Sign In / Providers → Google: activar y pegar Client ID y Client Secret.
 3. Supabase → Authentication → URL Configuration: Site URL `https://nlabgd.vercel.app` y en Redirect URLs `https://nlabgd.vercel.app/**`.
 4. Ejecutar el CONTENIDO de `supabase/migration_v11.sql`.
+
+## v12
+1. Ejecuta el CONTENIDO de `supabase/migration_v12.sql` (verificado, protección de insignias, bucket del chat).
+2. Redespliega `admin-actions` (nueva acción `setUserVerified`).
+3. Sube a GitHub (incluye `public/assets/verified.webp`).
+Novedades: nieve hasta el 1/ene, @usuario editable, descargar música, menciones con @, pestaña Insignia (usuario) e Insignias (admin), icono de verificado, arreglo de emojis en Noticias y mejoras del chat de proyecto.

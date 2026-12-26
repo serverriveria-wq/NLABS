@@ -559,6 +559,12 @@ async function handle(action: string, p: Payload, callerId: string) {
       return { ok: true };
     }
 
+    case "setUserVerified": {
+      const { error } = await sb.from("profiles").update({ verified: Boolean(p.verified) }).eq("id", String(p.userId));
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+
     case "verifyAdminCode": {
       const expected = Deno.env.get("ADMIN_PANEL_CODE");
       // Si no existe ADMIN_GATE_SIGNING_KEY se usa la service key del proyecto (siempre disponible) como clave de firma.
