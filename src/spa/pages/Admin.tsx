@@ -11,6 +11,7 @@ import { useMe } from "@/spa/hooks/useMe";
 import { callAdmin } from "@/spa/lib/adminApi";
 import { MediaInput } from "@/spa/components/MediaInput";
 import { MemberBadge, BADGE_PRESETS, DEFAULT_BADGE_GRADIENT } from "@/spa/components/MemberBadge";
+import { VerifiedBadge, useVerifiedIds } from "@/spa/components/VerifiedBadge";
 import { AdminGate } from "@/spa/components/AdminGate";
 import { DashboardVideoCard } from "@/spa/components/DashboardVideoCard";
 import { RoomReportsCard } from "@/spa/components/RoomReportsCard";
@@ -81,7 +82,7 @@ export default function Admin() {
         <TabBtn active={tab === "dedications"} onClick={() => setTab("dedications")} icon={<Heart className="h-4 w-4" />}>Dedicaciones</TabBtn>
         <TabBtn active={tab === "sitelinks"} onClick={() => setTab("sitelinks")} icon={<Link2 className="h-4 w-4" />}>LINKED</TabBtn>
         <TabBtn active={tab === "honors"} onClick={() => setTab("honors")} icon={<Trophy className="h-4 w-4" />}>Cuadro de honor</TabBtn>
-        <TabBtn active={tab === "requests"} onClick={() => setTab("requests")} icon={<UserPlus className="h-4 w-4" />}>Solicitudes</TabBtn>
+        <TabBtn active={tab === "requests"} onClick={() => setTab("requests")} icon={<UserPlus className="h-4 w-4" />}>Insignias</TabBtn>
         <TabBtn active={tab === "announcements"} onClick={() => setTab("announcements")} icon={<Sparkles className="h-4 w-4" />}>Noticias</TabBtn>
         <TabBtn active={tab === "stickers"} onClick={() => setTab("stickers")} icon={<ImageIcon className="h-4 w-4" />}>Stickers</TabBtn>
         <TabBtn active={tab === "trophies"} onClick={() => setTab("trophies")} icon={<Trophy className="h-4 w-4" />}>Trofeos</TabBtn>
@@ -251,6 +252,7 @@ function UsersTab() {
 
   const [form, setForm] = useState({ email: "", username: "", displayName: "", password: "", role: "member" as any });
   const [editing, setEditing] = useState<any>(null);
+  const verifiedIds = useVerifiedIds();
 
   async function createUser(e: React.FormEvent) {
     e.preventDefault();
@@ -284,6 +286,10 @@ function UsersTab() {
         email: editing.email || undefined,
       });
       await callAdmin("setUserRoles", { userId: editing.id, roles: editing.roles.length ? editing.roles : ["member"] });
+      if (editing.verified !== undefined) {
+        await callAdmin("setUserVerified", { userId: editing.id, verified: !!editing.verified });
+        qc.invalidateQueries({ queryKey: ["verified-ids"] });
+      }
       toast.success("Usuario actualizado");
       setEditing(null);
       qc.invalidateQueries({ queryKey: ["all-users"] });
@@ -326,6 +332,10 @@ function UsersTab() {
                     <Field label="Nuevo correo (opcional)"><input className="input" type="email" value={editing.email ?? ""} onChange={(e) => setEditing({ ...editing, email: e.target.value })} /></Field>
                   </div>
                   <Field label="Bio"><textarea rows={2} className="input" value={editing.bio ?? ""} onChange={(e) => setEditing({ ...editing, bio: e.target.value })} /></Field>
+                  <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input type="checkbox" checked={editing.verified ?? !!verifiedIds.data?.includes(editing.id)} onChange={(e) => setEditing({ ...editing, verified: e.target.checked })} />
+                    <VerifiedBadge show className="h-4 w-4" /> Cuenta verificada (icono junto al nombre)
+                  </label>
                   <Field label="Roles">
                     <div className="flex flex-wrap gap-1">
                       {ADMIN_ROLES.map((r) => {
@@ -351,7 +361,7 @@ function UsersTab() {
                     {(u.display_name ?? u.username).slice(0, 1).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{u.display_name ?? u.username}</p>
+                    <p className="truncate text-sm font-medium">{u.display_name ?? u.username}<VerifiedBadge userId={u.id} className="ml-1 h-3.5 w-3.5" /></p>
                     <p className="truncate text-xs text-muted-foreground">@{u.username}</p>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                       {u.roles.map((r: string) => <span key={r} className="rounded-full bg-primary-soft px-1.5 py-0.5 text-[10px] text-primary">{r}</span>)}
@@ -1579,6 +1589,102 @@ function TextIconsTab() {
   );
 }
 
+/* ---------------- DAR INSIGNIA / MODALIDADES / VERIFICADO SIN SOLICITUD ---------------- */
+function GiveBadgeCard() {
+  const qc = useQueryClient();
+  const people = useQuery({
+    queryKey: ["admin-badge-people"],
+    queryFn: async () => (await supabase.from("profiles").select("id, username, display_name, badge_label, badge_gradient").order("username")).data ?? [],
+  });
+  const mods = useQuery({ queryKey: ["modalities"], queryFn: async () => (await supabase.from("modalities").select("id,name,slug").order("name")).data ?? [] });
+  const verifiedIds = useVerifiedIds();
+  const [userId, setUserId] = useState("");
+  const [search, setSearch] = useState("");
+  const [label, setLabel] = useState("Miembro");
+  const [from, setFrom] = useState(DEFAULT_BADGE_GRADIENT.from);
+  const [to, setTo] = useState(DEFAULT_BADGE_GRADIENT.to);
+  const [selMods, setSelMods] = useState<string[]>([]);
+  const [origMods, setOrigMods] = useState<string[]>([]);
+  const [verified, setVerified] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function pick(id: string) {
+    setUserId(id);
+    const p: any = (people.data ?? []).find((x: any) => x.id === id);
+    setLabel(p?.badge_label ?? "Miembro");
+    setFrom(p?.badge_gradient?.from ?? DEFAULT_BADGE_GRADIENT.from);
+    setTo(p?.badge_gradient?.to ?? DEFAULT_BADGE_GRADIENT.to);
+    setVerified(!!verifiedIds.data?.includes(id));
+    const { data } = await supabase.from("user_modalities").select("modality_id").eq("user_id", id);
+    const ids = ((data ?? []) as any[]).map((r) => r.modality_id as string);
+    setSelMods(ids); setOrigMods(ids);
+  }
+
+  async function save(clearBadge = false) {
+    if (!userId) return toast.error("Elige un usuario");
+    setBusy(true);
+    try {
+      await callAdmin("setUserBadge", { userId, badge_label: clearBadge ? "" : label.trim(), badge_gradient: clearBadge ? null : { from, to } });
+      await callAdmin("setUserVerified", { userId, verified });
+      const add = selMods.filter((m) => !origMods.includes(m));
+      const del = origMods.filter((m) => !selMods.includes(m));
+      if (add.length) { const { error } = await supabase.from("user_modalities").insert(add.map((modality_id) => ({ user_id: userId, modality_id }))); if (error) throw error; }
+      if (del.length) { const { error } = await supabase.from("user_modalities").delete().eq("user_id", userId).in("modality_id", del); if (error) throw error; }
+      setOrigMods(selMods);
+      toast.success(clearBadge ? "Insignia quitada" : "Guardado");
+      if (clearBadge) setLabel("");
+      for (const k of ["admin-badge-people", "admin-team-requests", "members-all", "members-grouped", "me", "verified-ids"]) qc.invalidateQueries({ queryKey: [k] });
+    } catch (e: any) { toast.error(e.message ?? "Error"); }
+    finally { setBusy(false); }
+  }
+
+  const list = ((people.data ?? []) as any[]).filter((p) => !search || (p.username + " " + (p.display_name ?? "")).toLowerCase().includes(search.toLowerCase()));
+  return (
+    <div className="rounded-2xl border bg-card p-5">
+      <h2 className="mb-1 font-semibold">Dar insignia directamente</h2>
+      <p className="mb-4 text-sm text-muted-foreground">Asigna insignia, modalidades (una o varias) y el icono de verificado a cualquier usuario, sin que tenga que enviar solicitud.</p>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-2">
+          <Field label="Usuario">
+            <input className="input mb-2" placeholder="Buscar…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <select className="input" size={6} value={userId} onChange={(e) => pick(e.target.value)}>
+              {list.map((p) => <option key={p.id} value={p.id}>{p.display_name ? `${p.display_name} (@${p.username})` : "@" + p.username}</option>)}
+            </select>
+          </Field>
+        </div>
+        <div className="space-y-3">
+          <Field label="Insignia"><input className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Miembro, Verificador, Mapper…" /></Field>
+          <Field label="Degradado">
+            <div className="flex items-center gap-2">
+              <input type="color" className="h-9 w-10 rounded border" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <input type="color" className="h-9 w-10 rounded border" value={to} onChange={(e) => setTo(e.target.value)} />
+              <select className="input" value="" onChange={(e) => { const p = BADGE_PRESETS.find((x) => x.label === e.target.value); if (p) { setFrom(p.value.from); setTo(p.value.to); } }}>
+                <option value="">Presets…</option>
+                {BADGE_PRESETS.map((p) => <option key={p.label} value={p.label}>{p.label}</option>)}
+              </select>
+              <MemberBadge label={label || "Vista previa"} gradient={{ from, to }} />
+            </div>
+          </Field>
+          <Field label="Modalidades">
+            <div className="flex flex-wrap gap-1">
+              {((mods.data ?? []) as any[]).map((m) => {
+                const on = selMods.includes(m.id);
+                return <button type="button" key={m.id} onClick={() => setSelMods(on ? selMods.filter((x) => x !== m.id) : [...selMods, m.id])}
+                  className={`rounded-full border px-2.5 py-1 text-xs ${on ? "border-primary bg-primary text-primary-foreground" : ""}`}>{m.name}</button>;
+              })}
+            </div>
+          </Field>
+          <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} /><VerifiedBadge show className="h-4 w-4" /> Cuenta verificada</label>
+          <div className="flex gap-2 pt-1">
+            <button disabled={busy || !userId} onClick={() => save(false)} className="btn bg-primary text-primary-foreground border-primary">Guardar</button>
+            <button disabled={busy || !userId} onClick={() => save(true)} className="btn hover:bg-destructive hover:text-destructive-foreground">Quitar insignia</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- SOLICITUDES DE TEAM ---------------- */
 function TeamRequestsTab() {
   const qc = useQueryClient();
@@ -1642,9 +1748,11 @@ function TeamRequestsTab() {
   }
 
   return (
+    <div className="space-y-6">
+    <GiveBadgeCard />
     <div className="rounded-2xl border bg-card">
       <div className="flex items-center justify-between border-b p-4">
-        <h2 className="font-semibold">Solicitudes ({(q.data ?? []).length})</h2>
+        <h2 className="font-semibold">Solicitudes de insignia ({(q.data ?? []).length})</h2>
         <button className="btn" onClick={() => q.refetch()}>Recargar</button>
       </div>
       {q.isLoading && <p className="p-4 text-sm text-muted-foreground">Cargando solicitudes…</p>}
@@ -1695,8 +1803,9 @@ function TeamRequestsTab() {
             </div>
           );
         })}
-        {!q.isLoading && !q.isError && (q.data ?? []).length === 0 && <p className="p-4 text-sm text-muted-foreground">No hay solicitudes.</p>}
+        {!q.isLoading && !q.isError && (q.data ?? []).length === 0 && <p className="p-4 text-sm text-muted-foreground">No hay solicitudes de insignia.</p>}
       </div>
+    </div>
     </div>
   );
 }

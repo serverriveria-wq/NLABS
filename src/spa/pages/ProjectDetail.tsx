@@ -1,4 +1,6 @@
 import { Link, useParams } from "react-router-dom";
+import { VerifiedBadge } from "@/spa/components/VerifiedBadge";
+import { MentionInput, MentionText } from "@/spa/components/Mentions";
 import { SectionIcon } from "@/spa/components/SectionIcon";
 import { GdLevelPreview } from "@/spa/components/GdLevelPreview";
 import { GithubLink } from "@/spa/components/GithubField";
@@ -624,7 +626,7 @@ function Participants({ projectId, ownerId }: { projectId: string; ownerId: stri
             ? <img src={owner.data.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover" />
             : <div className="grid h-8 w-8 place-items-center rounded-full bg-primary-soft text-xs font-bold text-primary">{(owner.data.display_name ?? owner.data.username ?? "?").slice(0,1).toUpperCase()}</div>}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{owner.data.display_name ?? owner.data.username}</p>
+            <p className="truncate text-sm font-medium">{owner.data.display_name ?? owner.data.username}<VerifiedBadge userId={ownerId} className="ml-1 h-3.5 w-3.5" /></p>
             <p className="text-xs text-muted-foreground">Creador / Host</p>
           </div>
         </div>
@@ -635,7 +637,7 @@ function Participants({ projectId, ownerId }: { projectId: string; ownerId: stri
             ? <img src={m.profiles.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover" />
             : <div className="grid h-8 w-8 place-items-center rounded-full bg-primary-soft text-xs font-bold text-primary">{(m.profiles?.display_name ?? m.profiles?.username ?? "?").slice(0,1).toUpperCase()}</div>}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{m.profiles?.display_name ?? m.profiles?.username ?? "Usuario"}</p>
+            <p className="truncate text-sm font-medium">{m.profiles?.display_name ?? m.profiles?.username ?? "Usuario"}<VerifiedBadge userId={m.user_id} className="ml-1 h-3.5 w-3.5" /></p>
             <p className="truncate text-xs text-muted-foreground">{m.role_label ?? m.modalities?.name ?? "Miembro"} · {m.contribution_pct ?? 0}%</p>
           </div>
           {m.status && m.status !== "approved" && <span className="rounded-full border px-2 py-0.5 text-[10px]">{m.status}</span>}
@@ -652,14 +654,28 @@ function ChatDrawer({ projectId, onClose }: { projectId: string; onClose: () => 
   const [file, setFile] = useState<File | null>(null);
   const [search, setSearch] = useState("");
   const [presence, setPresence] = useState<string[]>([]);
+  const [chatError, setChatError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  const chatPeople = useQuery({
+    queryKey: ["chat-people"],
+    queryFn: async () => ((await supabase.from("profiles").select("username, display_name")).data ?? []) as { username: string; display_name: string | null }[],
+    staleTime: 5 * 60_000,
+  });
+  const people = chatPeople.data ?? [];
 
   const messages = useQuery({
     queryKey: ["chat", projectId],
     queryFn: async () => {
       const { data, error } = await supabase.from("project_chat_messages" as any)
         .select("*").eq("project_id", projectId).order("created_at");
-      if (error) { toast.error(error.message); return []; }
+      if (error) {
+        setChatError(/row-level security|permission denied|not allowed/i.test(error.message)
+          ? "El chat es solo para los participantes aprobados del proyecto. Pide al creador que te añada al equipo."
+          : "No se pudo cargar el chat: " + error.message + " (si dice que la tabla no existe, ejecuta supabase/setup.sql).");
+        return [];
+      }
+      setChatError(null);
       const msgs = (data ?? []) as any[];
       const userIds = Array.from(new Set(msgs.map((m) => m.user_id).filter(Boolean)));
       let profilesById: Record<string, any> = {};
@@ -709,7 +725,7 @@ function ChatDrawer({ projectId, onClose }: { projectId: string; onClose: () => 
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
     const { data: msg, error } = await supabase.from("project_chat_messages" as any).insert({ project_id: projectId, user_id: u.user.id, body: text.trim() || null } as any).select("id").single();
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(/row-level security|permission denied/i.test(error.message) ? "Solo los participantes aprobados del proyecto pueden escribir en este chat." : error.message);
     if (file) {
       try {
         const url = await uploadAndSign("project-media", file, `chat/${projectId}`);
@@ -759,13 +775,13 @@ function ChatDrawer({ projectId, onClose }: { projectId: string; onClose: () => 
           {filtered.map((m: any) => (
             <div key={m.id} className="rounded-lg border bg-background p-2 text-sm">
               <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                <span className="font-medium text-foreground">{m.profiles?.display_name || m.profiles?.username || "?"}</span>
+                <span className="font-medium text-foreground">{m.profiles?.display_name || m.profiles?.username || "?"}<VerifiedBadge userId={m.user_id} className="ml-1 h-3 w-3" /></span>
                 <span className="flex items-center gap-1">
                   {new Date(m.created_at).toLocaleTimeString()}
                   <button onClick={() => togglePin(m.id, m.pinned)} className={`rounded p-0.5 ${m.pinned ? "text-primary" : "hover:text-primary"}`}><Pin className="h-3 w-3" /></button>
                 </span>
               </div>
-              {m.body && <p className="mt-1 whitespace-pre-wrap">{renderMentions(m.body)}</p>}
+              {m.body && <p className="mt-1 whitespace-pre-wrap"><MentionText text={m.body} people={people} /></p>}
               {(attsByMsg[m.id] ?? []).map((a: any) => (
                 a.kind === "image"
                   ? <a key={a.id} href={a.url} target="_blank" rel="noreferrer"><img src={a.url} className="mt-1 max-h-40 rounded border object-cover" /></a>
@@ -773,11 +789,12 @@ function ChatDrawer({ projectId, onClose }: { projectId: string; onClose: () => 
               ))}
             </div>
           ))}
-          {filtered.length === 0 && <p className="text-center text-xs text-muted-foreground">Sin mensajes.</p>}
+          {chatError && <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{chatError}</p>}
+          {!chatError && filtered.length === 0 && <p className="text-center text-xs text-muted-foreground">Sin mensajes.</p>}
         </div>
         <form onSubmit={send} className="border-t p-2 space-y-1">
           <div className="flex gap-2">
-            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Escribe… usa @nombre para mencionar" className="flex-1 rounded-lg border bg-background px-3 py-2 text-sm" />
+            <MentionInput value={text} onChange={setText} people={people} placeholder="Escribe… usa @ para mencionar" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
             <label className="inline-flex cursor-pointer items-center rounded-lg border px-2 hover:bg-accent"><Paperclip className="h-4 w-4" /><input type="file" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
             <button className="rounded-lg bg-primary px-3 text-primary-foreground"><Send className="h-4 w-4" /></button>
           </div>

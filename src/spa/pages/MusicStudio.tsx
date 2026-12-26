@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Music, Loader2, Pause, Pencil, Play, Plus, Search, Trash2, Volume2, ExternalLink } from "lucide-react";
+import { Music, Loader2, Pause, Pencil, Play, Plus, Search, Trash2, Volume2, ExternalLink, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { pathFromSigned, uploadAndSign } from "@/lib/storage";
 import { Modal } from "@/spa/components/Modal";
@@ -15,6 +15,28 @@ const GENRES = ["Electrónica", "Dubstep", "Drum & Bass", "Trance", "Rock", "Orq
 const VIS: Record<string, string> = { team: "Equipo", public: "Público", private: "Privado (solo yo)" };
 type Track = { id: string; author_id: string; title: string; artist: string | null; description: string | null; genre: string | null; bpm: number | null; duration_seconds: number | null; audio_url: string | null; external_url: string | null; cover_url: string | null; project_id: string | null; credits: string | null; license: string | null; visibility: string; created_at: string };
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/** Descarga el audio como archivo (el atributo download no funciona con enlaces de otro dominio, por eso se pasa por blob). */
+async function downloadTrack(t: { title: string; artist: string | null; audio_url: string | null }) {
+  if (!t.audio_url) return;
+  const id = toast.loading("Preparando descarga…");
+  try {
+    const r = await fetch(t.audio_url);
+    if (!r.ok) throw new Error(String(r.status));
+    const blob = await r.blob();
+    const ext = (blob.type.split("/")[1] || t.audio_url.split("?")[0].split(".").pop() || "mp3").replace("mpeg", "mp3").replace("x-wav", "wav").replace("mp4", "m4a");
+    const name = `${(t.artist ? t.artist + " - " : "") + t.title}`.replace(/[\\/:*?"<>|]+/g, "").trim() || "pista";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `${name}.${ext}`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    toast.success("Descarga lista", { id });
+  } catch {
+    toast.dismiss(id);
+    window.open(t.audio_url, "_blank", "noopener");
+    toast.message("Se abrió el audio en otra pestaña; guárdalo desde allí.");
+  }
+}
 
 export default function MusicStudio() {
   const qc = useQueryClient();
@@ -90,6 +112,7 @@ export default function MusicStudio() {
                 </div>
                 {t.audio_url ? <Button size="icon" variant="outline" aria-label={playing?.id === t.id ? "Pausar" : "Reproducir"} onClick={() => setPlaying(playing?.id === t.id ? null : t)}>{playing?.id === t.id ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</Button> : null}
                 {(t as any).github_enabled && <GithubLink url={(t as any).github_url} />}
+                {t.audio_url && <Button size="icon" variant="outline" aria-label="Descargar" title="Descargar" onClick={() => downloadTrack(t)}><Download className="h-4 w-4" /></Button>}
                 {t.external_url && <a href={t.external_url} target="_blank" rel="noopener noreferrer" aria-label="Abrir enlace" className="rounded-md border p-2 hover:bg-accent"><ExternalLink className="h-4 w-4" /></a>}
                 {can(t) && <><button aria-label="Editar" onClick={() => setEdit(t)} className="rounded-md p-2 hover:bg-accent"><Pencil className="h-4 w-4" /></button><button aria-label="Eliminar" onClick={() => remove(t)} className="rounded-md p-2 text-destructive hover:bg-accent"><Trash2 className="h-4 w-4" /></button></>}
               </li>

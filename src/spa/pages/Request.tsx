@@ -57,7 +57,7 @@ export default function RequestPage() {
         accepted_terms: true,
       } as never);
       if (error) throw error;
-      toast.success("Solicitud enviada. Un administrador la revisará.");
+      toast.success("Solicitud de insignia enviada. Un administrador la revisará.");
       qc.invalidateQueries({ queryKey: ["my-team-request"] });
     } catch (e: any) {
       toast.error(e.message ?? "Error al enviar");
@@ -70,11 +70,13 @@ export default function RequestPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 md:px-8">
-      <Helmet><title>Request — Únete al team | NLab</title></Helmet>
+      <Helmet><title>Insignia | NLab</title></Helmet>
       <div className="mb-6 flex items-center gap-2">
         <UserPlus className="h-5 w-5 text-primary" />
-        <h1 className="text-2xl font-bold tracking-tight">Request — Únete al team</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Insignia</h1>
       </div>
+
+      <p className="mb-4 text-sm text-muted-foreground">Ya eres parte de NLX Team. Desde aquí puedes pedir tu insignia; un administrador la revisará y te la asignará junto con tu especialidad.</p>
 
       {me.data?.profile?.badge_label && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border bg-card p-4 text-sm">
@@ -85,21 +87,21 @@ export default function RequestPage() {
 
       {req && req.status === "pending" && (
         <div className="mb-6 flex items-center gap-2 rounded-xl border bg-card p-4 text-sm">
-          <Clock className="h-4 w-4 text-muted-foreground" /> Tu solicitud está pendiente de revisión.
+          <Clock className="h-4 w-4 text-muted-foreground" /> Tu solicitud de insignia está pendiente de revisión.
         </div>
       )}
       {req && req.status === "approved" && (
         <div className="mb-6 flex items-center gap-2 rounded-xl border bg-card p-4 text-sm">
-          <CheckCircle2 className="h-4 w-4 text-primary" /> Solicitud aprobada. ¡Bienvenido!
+          <CheckCircle2 className="h-4 w-4 text-primary" /> Tu insignia fue aprobada. ¡Felicidades!
         </div>
       )}
       {req && req.status === "rejected" && (
         <div className="mb-6 flex items-center gap-2 rounded-xl border bg-card p-4 text-sm">
-          <XCircle className="h-4 w-4 text-destructive" /> Tu solicitud fue rechazada. Puedes enviar otra.
+          <XCircle className="h-4 w-4 text-destructive" /> Tu solicitud de insignia fue rechazada. Puedes enviar otra.
         </div>
       )}
 
-      {(!req || req.status !== "pending") && (
+      {(!req || req.status === "rejected") && !me.data?.profile?.badge_label && (
         <form onSubmit={submit} className="space-y-4 rounded-2xl border bg-card p-5">
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">Username</label>
@@ -135,7 +137,7 @@ export default function RequestPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Motivo para unirte</label>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">¿Por qué mereces esta insignia?</label>
             <textarea
               required
               rows={5}
@@ -158,7 +160,7 @@ export default function RequestPage() {
             </span>
           </label>
           <button disabled={busy} className="w-full rounded-lg bg-primary py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">
-            {busy ? "Enviando…" : "Enviar solicitud"}
+            {busy ? "Enviando…" : "Pedir insignia"}
           </button>
         </form>
       )}

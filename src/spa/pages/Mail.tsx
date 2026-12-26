@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { VerifiedBadge } from "@/spa/components/VerifiedBadge";
 import { Helmet } from "react-helmet-async";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -110,7 +111,7 @@ export default function MailPage() {
                 <button className="text-sm text-muted-foreground md:hidden" onClick={() => setActive(null)}>←</button>
                 <Avatar p={other} />
                 <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 truncate text-sm font-semibold">{other.display_name ?? other.username} <MemberBadge label={other.badge_label} gradient={other.badge_gradient} /></p>
+                  <p className="flex items-center gap-1.5 truncate text-sm font-semibold">{other.display_name ?? other.username}<VerifiedBadge userId={other.id} /> <MemberBadge label={other.badge_label} gradient={other.badge_gradient} /></p>
                   <p className="text-xs text-muted-foreground">@{other.username}</p>
                 </div>
               </div>
@@ -152,7 +153,7 @@ function Row({ p, sub, unread, active, onClick }: { p: any; sub: string; unread?
     <button onClick={onClick} className={cn("flex w-full items-center gap-3 border-b px-3 py-2 text-left hover:bg-accent", active && "bg-primary-soft")}>
       <Avatar p={p} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{p?.display_name ?? p?.username ?? "Usuario"}</p>
+        <p className="truncate text-sm font-medium">{p?.display_name ?? p?.username ?? "Usuario"}<VerifiedBadge userId={p?.id} className="ml-1 h-3.5 w-3.5" /></p>
         <p className="truncate text-xs text-muted-foreground">{sub}</p>
       </div>
       {!!unread && <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{unread}</span>}

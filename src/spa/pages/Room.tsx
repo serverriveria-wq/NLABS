@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { MentionInput, MentionText } from "@/spa/components/Mentions";
+import { VerifiedBadge } from "@/spa/components/VerifiedBadge";
 import { useQuery } from "@tanstack/react-query";
 import { Helmet } from "react-helmet-async";
 import { MessageSquare, Send, Trash2, Reply, Flag, Pencil, Loader2, Wifi, WifiOff, Smile } from "lucide-react";
@@ -45,6 +47,7 @@ export default function RoomPage() {
     },
     staleTime: 60_000,
   });
+  const peopleList = Object.values(people.data ?? {}) as { username: string; display_name: string | null }[];
   const who = (id: string) => {
     const p = people.data?.[id];
     return p?.display_name || p?.username || "Usuario";
@@ -165,12 +168,12 @@ export default function RoomPage() {
                   <div className={"max-w-[85%] rounded-2xl px-3 py-2 text-sm " + (mine ? "bg-primary-soft" : "bg-secondary/60")}>
                     {parent && <div className="mb-1 truncate border-l-2 border-primary pl-2 text-xs text-muted-foreground">{who(parent.user_id)}: {parent.sticker_url ? "🖼️ sticker" : parent.body}</div>}
                     <div className="mb-0.5 flex items-baseline gap-2">
-                      <span className="font-semibold">{who(m.user_id)}</span>
+                      <span className="font-semibold">{who(m.user_id)}<VerifiedBadge userId={m.user_id} className="ml-1 h-3.5 w-3.5" /></span>
                       <span className="text-[11px] text-muted-foreground">{time(m.created_at)}{m.edited_at ? " · editado" : ""}</span>
                     </div>
                     {m.sticker_url
                       ? <img src={m.sticker_url} alt={m.body} loading="lazy" className="my-1 h-32 w-32 object-contain" />
-                      : <p className="whitespace-pre-wrap break-words">{m.body}</p>}
+                      : <p className="whitespace-pre-wrap break-words"><MentionText text={m.body} people={peopleList} /></p>}
                     <div className="mt-1 flex gap-3 text-[11px] text-muted-foreground">
                       <button onClick={() => setReply(m)} className="flex items-center gap-1 hover:text-foreground"><Reply className="h-3 w-3" />Responder</button>
                       {mine && !m.sticker_url && <button onClick={() => edit(m)} className="flex items-center gap-1 hover:text-foreground"><Pencil className="h-3 w-3" />Editar</button>}
@@ -214,8 +217,8 @@ export default function RoomPage() {
       )}
       <form onSubmit={send} className="mt-2 flex gap-2">
         <Button type="button" variant="outline" size="icon" aria-label="Stickers" aria-expanded={pickerOpen} onClick={() => setPickerOpen((o) => !o)}><Smile className="h-4 w-4" /></Button>
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} autoComplete="off" placeholder="Escribe un mensaje…"
-          className="flex-1 rounded-xl border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary" />
+        <MentionInput value={text} onChange={setText} maxLength={1000} people={peopleList} placeholder="Escribe un mensaje… usa @ para mencionar"
+          className="w-full rounded-xl border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary" />
         <Button type="submit" disabled={sending || !text.trim()} className="gap-2"><Send className="h-4 w-4" /><span className="hidden sm:inline">Enviar</span></Button>
       </form>
     </div>

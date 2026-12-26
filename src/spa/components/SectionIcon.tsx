@@ -15,6 +15,7 @@ export const SECTION_ICON_KEYS: { key: string; label: string }[] = [
   { key: "gallery", label: "Galería" },
   { key: "credits", label: "Créditos" },
   { key: "activity", label: "Actividad" },
+  { key: "verified", label: "Icono de verificado ✓" },
 ];
 
 type IconCmp = ComponentType<{ className?: string }>;

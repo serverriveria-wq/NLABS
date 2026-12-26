@@ -31,6 +31,7 @@ import MailPage from "@/spa/pages/Mail";
 import NotifyPage from "@/spa/pages/Notify";
 import PasswordRecovery from "@/spa/pages/PasswordRecovery";
 import PublicProjectPage from "@/spa/pages/PublicProject";
+import { Snow } from "@/spa/components/Snow";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false } },
@@ -43,6 +44,7 @@ export default function App() {
         <BrowserRouter>
           <AuthProvider>
             <Toaster />
+            <Snow />
             <Routes>
               {/* Public */}
               <Route path="/" element={<IndexRedirect />} />

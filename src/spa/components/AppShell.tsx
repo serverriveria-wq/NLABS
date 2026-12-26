@@ -25,7 +25,7 @@ const nav = [
   { to: "/linked", label: "Links", icon: Link2 },
   { to: "/shell", label: "Shell", icon: Terminal },
   { to: "/room", label: "Room", icon: MessageSquare },
-  { to: "/request", label: "Entrar", icon: UserPlus },
+  { to: "/request", label: "Insignia", icon: UserPlus },
   { to: "/mail", label: "Correo", icon: Mail },
   { to: "/trophies", label: "Trofeos", icon: Trophy },
   { to: "/more", label: "More", icon: MoreHorizontal },
@@ -70,7 +70,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
       <div className="mt-auto rounded-xl border bg-card p-3 text-xs text-muted-foreground">
         <p className="font-medium text-foreground">NLabs · [NLX]</p>
-        <p className="mt-1">Plataforma privada para equipos de Geometry Dash.</p>
+        <p className="mt-1">Plataforma privada de NLX Team de Geometry Dash.</p>
       </div>
     </div>
   );

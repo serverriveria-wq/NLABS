@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { VerifiedBadge } from "@/spa/components/VerifiedBadge";
 import { Helmet } from "react-helmet-async";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -85,7 +86,7 @@ function MemberCard({ m }: { m: any }) {
         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-soft font-semibold text-primary">{initial}</div>
       )}
       <div className="min-w-0">
-        <p className="flex items-center gap-1.5 truncate text-sm font-medium">{m.display_name ?? m.username} <MemberBadge label={m.badge_label} gradient={m.badge_gradient} /></p>
+        <p className="flex items-center gap-1.5 truncate text-sm font-medium">{m.display_name ?? m.username}<VerifiedBadge userId={m.id} /> <MemberBadge label={m.badge_label} gradient={m.badge_gradient} /></p>
         <p className="truncate text-xs text-muted-foreground">@{m.username}</p>
       </div>
     </div>

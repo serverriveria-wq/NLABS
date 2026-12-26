@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import { VerifiedBadge } from "@/spa/components/VerifiedBadge";
 import { Helmet } from "react-helmet-async";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -83,7 +84,7 @@ export default function PublicProjectPage() {
                 <ul className="grid gap-2 sm:grid-cols-2">{p.members!.map((m, i) => (
                   <li key={i} className="flex items-center gap-2 text-sm">
                     {m.avatar_url ? <img src={m.avatar_url} alt="" className="h-7 w-7 rounded-full object-cover" /> : <span className="grid h-7 w-7 place-items-center rounded-full bg-muted text-xs">{(m.display_name || m.username)[0]?.toUpperCase()}</span>}
-                    <span>{m.display_name || m.username}{m.role && <span className="text-xs text-muted-foreground"> · {m.role}</span>}</span>
+                    <span>{m.display_name || m.username}<VerifiedBadge show={!!(m as { verified?: boolean }).verified} className="ml-1 h-3.5 w-3.5" />{m.role && <span className="text-xs text-muted-foreground"> · {m.role}</span>}</span>
                   </li>
                 ))}</ul>
               </section>

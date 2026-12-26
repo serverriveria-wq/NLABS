@@ -29,9 +29,9 @@ export function AnnouncementCard({ a, reactions, uid, onToggle }: { a: any; reac
   const grouped: Record<string, { n: number; me: boolean }> = {};
   mine.forEach((r) => { const g = (grouped[r.emoji] ||= { n: 0, me: false }); g.n++; if (r.user_id === uid) g.me = true; });
   return (
-    <article className="overflow-hidden rounded-xl border bg-card">
+    <article className="relative rounded-xl border bg-card">
       <div className="flex">
-        <div className="w-1 shrink-0" style={{ background: a.color || "hsl(var(--primary))" }} />
+        <div className="w-1 shrink-0 rounded-l-xl" style={{ background: a.color || "hsl(var(--primary))" }} />
         <div className="min-w-0 flex-1 space-y-2 p-4">
           <div className="flex items-center gap-2">
             {a.pinned && <Pin className="h-3.5 w-3.5 text-primary" />}
@@ -52,7 +52,7 @@ export function AnnouncementCard({ a, reactions, uid, onToggle }: { a: any; reac
               <div className="relative">
                 <button onClick={() => setPicker((v) => !v)} className="rounded-full border p-1 text-muted-foreground hover:bg-accent"><SmilePlus className="h-3.5 w-3.5" /></button>
                 {picker && (
-                  <div className="absolute left-0 z-10 mt-1 flex gap-1 rounded-lg border bg-popover p-1 shadow">
+                  <div className="absolute left-0 top-full z-30 mt-1 flex max-w-[calc(100vw-3rem)] flex-wrap gap-1 rounded-lg border bg-popover p-1.5 shadow-elevated">
                     {REACTION_EMOJIS.map((e) => (
                       <button key={e} className="rounded p-1 hover:bg-accent" onClick={() => { setPicker(false); onToggle(e, !!grouped[e]?.me); }}>{e}</button>
                     ))}

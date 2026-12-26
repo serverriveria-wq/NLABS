@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { VerifiedBadge } from "@/spa/components/VerifiedBadge";
 import { Helmet } from "react-helmet-async";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -85,12 +86,13 @@ export default function Account() {
     }
   }
 
-  const [form, setForm] = useState({ display_name: "", bio: "", avatar_url: "", banner_url: "" });
+  const [form, setForm] = useState({ username: "", display_name: "", bio: "", avatar_url: "", banner_url: "" });
   const [pw, setPw] = useState("");
   const [uploading, setUploading] = useState<"avatar" | "banner" | null>(null);
 
   useEffect(() => {
     if (me.data?.profile) setForm({
+      username: me.data.profile.username ?? "",
       display_name: me.data.profile.display_name ?? "",
       bio: me.data.profile.bio ?? "",
       avatar_url: me.data.profile.avatar_url ?? "",
@@ -101,13 +103,18 @@ export default function Account() {
   async function persist(next: typeof form) {
     const uid = me.data?.profile?.id;
     if (!uid) return;
+    const wanted = next.username.trim().toLowerCase().replace(/^@/, "");
+    const changed = wanted !== "" && wanted !== me.data?.profile?.username;
+    if (changed && !/^[a-z0-9_.-]{2,30}$/.test(wanted)) throw new Error("El @usuario debe tener 2 a 30 caracteres: letras, números, punto, guion y guion bajo (sin espacios).");
     const { error } = await supabase.from("profiles").update({
+      ...(changed ? { username: wanted } : {}),
       display_name: next.display_name,
       bio: next.bio,
       avatar_url: next.avatar_url || null,
       banner_url: next.banner_url || null,
     }).eq("id", uid);
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(error.code === "23505" ? "Ese @usuario ya está en uso, elige otro." : error.message);
+    if (changed) setForm((f) => ({ ...f, username: wanted }));
   }
 
   async function onImage(kind: "avatar" | "banner", file: File | null) {
@@ -179,7 +186,7 @@ export default function Account() {
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold">{me.data?.profile?.display_name ?? me.data?.profile?.username}</p>
+            <p className="truncate font-semibold">{me.data?.profile?.display_name ?? me.data?.profile?.username}<VerifiedBadge userId={me.data?.profile?.id} className="ml-1.5 h-4 w-4" /></p>
             <p className="truncate text-sm text-muted-foreground">@{me.data?.profile?.username}</p>
             <div className="mt-1 flex flex-wrap gap-1">
               {me.data?.roles.map((r) => <span key={r} className="rounded-full bg-primary-soft px-2 py-0.5 text-xs text-primary">{r}</span>)}
@@ -191,6 +198,11 @@ export default function Account() {
       <form onSubmit={save} className="mt-6 space-y-4 rounded-2xl border bg-card p-6">
         <h2 className="font-semibold">Editar perfil</h2>
         <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block"><span className="mb-1 block text-sm font-medium">@usuario</span>
+            <div className="flex items-center rounded-lg border bg-background focus-within:border-primary"><span className="pl-3 text-sm text-muted-foreground">@</span>
+              <input className="w-full bg-transparent px-1 py-2 text-sm outline-none" value={form.username} maxLength={30} autoCapitalize="none" spellCheck={false}
+                onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, "") })} /></div>
+            <span className="mt-1 block text-[11px] text-muted-foreground">Es el nombre con el que te mencionan. Puedes cambiarlo cuando quieras.</span></label>
           <label className="block"><span className="mb-1 block text-sm font-medium">Nombre a mostrar</span>
             <input className="input" value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} /></label>
           <div className="block">

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { VerifiedBadge } from "@/spa/components/VerifiedBadge";
 import { Helmet } from "react-helmet-async";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -87,7 +88,7 @@ export default function MembersAll() {
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1.5 truncate text-sm font-semibold">{m.display_name ?? m.username} <MemberBadge label={m.badge_label} gradient={m.badge_gradient} /></p>
+                    <p className="flex items-center gap-1.5 truncate text-sm font-semibold">{m.display_name ?? m.username}<VerifiedBadge userId={m.id} /> <MemberBadge label={m.badge_label} gradient={m.badge_gradient} /></p>
                     <p className="truncate text-xs text-muted-foreground">@{m.username}</p>
                   </div>
                   {m.status && m.status !== "active" && (
